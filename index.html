@@ -1,0 +1,180 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Cartes interactives des territoires</title>
+
+  <!-- Leaflet : bibliothèque cartographique -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f6f9;
+      color: #263445;
+    }
+
+    header {
+      background: #183153;
+      color: white;
+      padding: 25px;
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 26px;
+    }
+
+    header p {
+      margin-bottom: 0;
+    }
+
+    main {
+      max-width: 1200px;
+      margin: 25px auto;
+      padding: 15px;
+    }
+
+    #map {
+      height: 650px;
+      width: 100%;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px #00000020;
+    }
+
+    footer {
+      text-align: center;
+      padding: 20px;
+      color: #666;
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1>Cartes interactives des territoires</h1>
+    <p>Les intercommunalités françaises</p>
+  </header>
+
+  <main>
+    <h2>Carte des EPCI</h2>
+    <p>
+      Survole une intercommunalité pour afficher son nom
+      et son code officiel.
+    </p>
+
+    <div id="map"></div>
+  </main>
+
+  <footer>
+    Cartographie réalisée avec Leaflet.
+    Données géographiques : API officielle française.
+  </footer>
+
+  <!-- Leaflet -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // Création de la carte
+    const map = L.map('map').setView([46.6, 2.5], 6);
+
+    // Fond de carte OpenStreetMap
+    L.tileLayer(
+      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      {
+        attribution: '&copy; OpenStreetMap contributors'
+      }
+    ).addTo(map);
+
+    // Style des intercommunalités
+    function styleEPCI(feature) {
+      return {
+        color: '#526579',
+        weight: 0.6,
+        fillColor: '#BFD7EA',
+        fillOpacity: 0.65
+      };
+    }
+
+    // Mise en évidence au survol
+    function highlightFeature(e) {
+      const layer = e.target;
+
+      layer.setStyle({
+        fillColor: '#F4A261',
+        fillOpacity: 0.9,
+        weight: 2
+      });
+    }
+
+    // Retour au style initial
+    function resetHighlight(e) {
+      geojson.resetStyle(e.target);
+    }
+
+    // Informations affichées au survol
+    function onEachFeature(feature, layer) {
+      const properties = feature.properties;
+
+      const nom = properties.nom || 'Intercommunalité';
+      const code = properties.code || 'Non disponible';
+
+      layer.bindTooltip(
+        '<strong>' + nom + '</strong><br>' +
+        'Code EPCI : ' + code,
+        {
+          sticky: true
+        }
+      );
+
+      layer.on({
+        mouseover: highlightFeature,
+        mouseout: resetHighlight
+      });
+    }
+
+    let geojson;
+
+    // Chargement des contours des EPCI
+    fetch(
+      'https://geo.api.gouv.fr/epcis' +
+      '?fields=nom,code' +
+      '&format=geojson' +
+      '&geometry=contour'
+    )
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('Erreur de chargement des données');
+        }
+        return response.json();
+      })
+      .then(data => {
+        geojson = L.geoJSON(data, {
+          style: styleEPCI,
+          onEachFeature: onEachFeature
+        }).addTo(map);
+
+        map.fitBounds(geojson.getBounds());
+      })
+      .catch(error => {
+        console.error(error);
+        alert(
+          'Impossible de charger les contours des EPCI. ' +
+          'Vérifie ta connexion internet.'
+        );
+      });
+  </script>
+
+</body>
+</html>
